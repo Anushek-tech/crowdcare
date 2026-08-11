@@ -346,6 +346,24 @@ export const dbService = {
     if (!useMock) {
       const q = query(collection(db, "categories"));
       const querySnapshot = await getDocs(q);
+      if (querySnapshot.empty) {
+        console.log("Categories collection is empty in Firestore. Attempting to seed default categories...");
+        try {
+          const seedPromises = SEED_CATEGORIES.map(async (cat) => {
+            await setDoc(doc(db, "categories", cat.id), {
+              name: cat.name,
+              description: cat.description,
+              icon: cat.icon
+            });
+          });
+          await Promise.all(seedPromises);
+          const freshSnapshot = await getDocs(q);
+          return freshSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        } catch (err) {
+          console.warn("Could not seed categories to Firestore (likely due to permission rules). Returning default categories as fallback.", err);
+          return SEED_CATEGORIES;
+        }
+      }
       return querySnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
     }
     return mockStore.categories;
